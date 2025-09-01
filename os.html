@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CPU Scheduling Lab — Dark Neon</title>
+  <style>
+    :root{
+      --bg: #0b1020;
+      --panel: #0f152b;
+      --panel-2:#0c1326;
+      --accent:#4da3ff;
+      --accent-2:#6cc0ff;
+      --accent-glow:#1b5cff;
+      --text:#e6f0ff;
+      --muted:#9bb5e1;
+      --danger:#ff5f73;
+      --success:#4dffb8;
+      --warning:#ffd166;
+      --card-shadow: 0 10px 30px rgba(22, 76, 255, 0.15), 0 4px 12px rgba(0,0,0,0.3);
+      --radius:18px;
+    }
+    .mb-10 { margin-bottom: 10px; }
+    .mb-10px { margin-bottom: 10px; }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0; font-family:Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial;
+      background: radial-gradient(1200px 800px at 20% -10%, rgba(61,109,255,.15), transparent 60%),
+                  radial-gradient(1000px 600px at 120% 10%, rgba(0,255,255,.07), transparent 60%),
+                  linear-gradient(180deg, #0a0f1e, #0b1020 35%, #070b18);
+      color:var(--text);
+      letter-spacing:.2px;
+    }
+    .container{max-width:1200px;margin:32px auto;padding:0 20px}
+    header{
+      display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;
+    }
+    .title{font-weight:800;font-size:clamp(22px,4vw,36px);line-height:1.05;letter-spacing:.4px;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      -webkit-background-clip:text;background-clip:text;color:transparent;
+      text-shadow:0 0 22px rgba(77,163,255,.25);
+    }
+    .sub{color:var(--muted);font-size:14px}
+
+    .grid{display:grid;grid-template-columns:1.2fr .8fr;gap:18px}
+    @media (max-width:980px){.grid{grid-template-columns:1fr;}}
+
+    .card{background:linear-gradient(180deg, rgba(255,255,255,.02), rgba(255,255,255,.01) 30%, rgba(255,255,255,.02));
+      border:1px solid rgba(100,150,255,.15); border-radius:var(--radius); box-shadow:var(--card-shadow);
+      -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); padding:16px 16px 14px 16px;
+    }
+    .card h3{margin:0 0 10px 0;font-size:18px;font-weight:700;color:#d7e6ff}
+    .muted{color:var(--muted);font-size:12px}
+
+    .toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+    .select,.input{background: #0d1330; border:1px solid rgba(100,150,255,.24); color:var(--text);
+      padding:10px 12px;border-radius:12px;outline:none;box-shadow:inset 0 0 0 1px rgba(77,163,255,.08);
+      transition:.2s border-color,.2s box-shadow;
+    }
+    .select:focus,.input:focus{border-color:var(--accent); box-shadow:0 0 0 3px rgba(77,163,255,.15)}
+    label{font-size:12px;color:var(--muted);margin-right:6px}
+    .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+
+    .btn{
+      appearance:none;border:0;border-radius:14px;padding:10px 14px;cursor:pointer;font-weight:700;
+      color:#00122b;background:linear-gradient(180deg, var(--accent-2), var(--accent));
+      box-shadow:0 6px 18px rgba(40,140,255,.35), inset 0 -2px 0 rgba(0,0,0,.15);
+      transition: transform .06s ease, filter .2s ease, box-shadow .2s ease;
+    }
+    .btn:hover{filter:brightness(1.05);}
+    .btn:active{transform:translateY(1px)}
+    .btn.secondary{background:transparent;color:var(--accent);border:1px solid rgba(100,150,255,.3)}
+    .btn.ghost{background:transparent;color:var(--muted);border:1px dashed rgba(100,150,255,.25)}
+    .btn.danger{background:linear-gradient(180deg, #ff8696, #ff5f73); color:#23070a}
+
+    table{width:100%;border-collapse:collapse;margin-top:10px}
+    thead th{font-size:12px;text-align:left;color:#a8c3ff;font-weight:700;padding:8px;border-bottom:1px solid rgba(120,160,255,.2)}
+    tbody td{padding:10px 6px;color:#eaf3ff;border-bottom:1px dashed rgba(120,160,255,.12);font-size:14px}
+    tbody tr:hover{background:rgba(80,130,255,.06)}
+    .chip{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;background:rgba(77,163,255,.12);border:1px solid rgba(77,163,255,.25);font-size:12px;color:#cfe4ff}
+
+    .list{max-height:280px;overflow:auto;border-radius:12px;border:1px solid rgba(100,150,255,.15)}
+
+    .gantt-wrap{position:relative; height:220px; border-radius:16px; overflow:hidden; background:linear-gradient(180deg, rgba(20,30,60,.6), rgba(12,18,40,.9)); border:1px solid rgba(120,160,255,.2)}
+    .gantt{position:absolute; inset:0;}
+    .tick{position:absolute; top:0; bottom:0; width:1px; background:rgba(160,190,255,.15)}
+    .tick-label{position:absolute; top:8px; font-size:11px; color:#9fbaff}
+    .bar{position:absolute; height:48px; border-radius:12px; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:12px;
+      border:1px solid rgba(255,255,255,.12); box-shadow:inset 0 -2px 0 rgba(0,0,0,.18), 0 6px 18px rgba(77,163,255,.18)}
+    .bar small{opacity:.9}
+    .legend{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+    .legend .chip{border-radius:10px}
+
+    .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+    @media(max-width:720px){.stats{grid-template-columns:repeat(2,1fr)}}
+    .stat{padding:12px;border-radius:14px;background:linear-gradient(180deg, rgba(77,163,255,.12), rgba(77,163,255,.06)); border:1px solid rgba(120,160,255,.22)}
+    .stat .k{font-size:22px;font-weight:900}
+
+    .mb-10px { margin-bottom: 10px; }
+
+    .toast{position:fixed;right:20px;bottom:20px;background:#071023;border:1px solid rgba(120,160,255,.28);color:#cfe4ff;padding:12px 14px;border-radius:12px;box-shadow:var(--card-shadow);display:none}
+    .mt-18 { margin-top: 18px; }
+    #quantum-wrap {
+      display: none;
+    }
+    .footer-margin {
+      margin: 14px 2px 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <div class="title">CPU Scheduling Studio</div>
+        <div class="sub">Dark neon one‑pager • FCFS • SJF • SRTF • Priority (NP/P) • Round Robin • Gantt & Stats</div>
+      </div>
+      <div class="row">
+        <button class="btn ghost" id="btn-sample" title="Load example">Load Sample</button>
+        <button class="btn secondary" id="btn-clear">Reset</button>
+      </div>
+    </header>
+
+    <div class="grid">
+      <!-- Left: Process Builder -->
+      <section class="card">
+        <h3>1) Add Processes</h3>
+        <div class="toolbar mb-10">
+          <div class="row">
+            <label for="at">Arrival</label>
+            <input id="at" class="input" type="number" min="0" step="1" placeholder="0" />
+          </div>
+          <div class="row">
+            <label for="bt">Burst</label>
+            <input id="bt" class="input" type="number" min="1" step="1" placeholder="5" />
+          </div>
+          <div class="row">
+            <label for="prio">Priority</label>
+            <input id="prio" class="input" type="number" step="1" placeholder="(lower = higher)" />
+          </div>
+          <button id="add-proc" class="btn" title="Add process">＋ Add</button>
+          <button id="import-json" class="btn secondary" title="Import JSON">Import</button>
+          <button id="export-json" class="btn secondary" title="Export JSON">Export</button>
+        </div>
+        <div class="muted">Tip: Priority is optional except for Priority algorithms. All times are integer units.</div>
+        <div class="list">
+          <table id="proc-table">
+            <thead>
+              <tr>
+                <th>PID</th>
+                <th>Arrival</th>
+                <th>Burst</th>
+                <th>Priority</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Right: Controls + Results -->
+        <div class="toolbar mb-10px">
+        <div class="toolbar mb-10px">
+        <div class="toolbar mb-10px">
+          <div class="row">
+            <label>Algorithm</label>
+            <select id="algo" class="select" title="Algorithm">
+              <option value="FCFS">FCFS (First Come First Served)</option>
+              <option value="SJF">SJF (Non‑Preemptive)</option>
+              <option value="SRTF">SRTF (Preemptive SJF)</option>
+              <option value="PRIO_NP">Priority (Non‑Preemptive)</option>
+              <option value="PRIO_P">Priority (Preemptive)</option>
+          <div class="row" id="quantum-wrap">
+            </select>
+          </div>
+          <div class="row" id="quantum-wrap">
+            <label for="quantum">Quantum</label>
+            <input id="quantum" class="input" type="number" min="1" step="1" value="2" />
+          </div>
+          <button class="btn" id="btn-run">▶ Run</button>
+        </div>
+
+        <div class="stats">
+          <div class="stat"><div class="muted">Processes</div><div class="k" id="stat-proc">0</div></div>
+          <div class="stat"><div class="muted">Avg Waiting</div><div class="k" id="stat-avgwt">0</div></div>
+          <div class="stat"><div class="muted">Avg TAT</div><div class="k" id="stat-avgtat">0</div></div>
+          <div class="stat"><div class="muted">Makespan</div><div class="k" id="stat-make">0</div></div>
+        </div>
+
+        <div class="list">
+          <table id="res-table">
+            <thead>
+              <tr>
+                <th>PID</th>
+                <th>Arrival</th>
+                <th>Burst</th>
+                <th>Priority</th>
+                <th>Start</th>
+                <th>Completion</th>
+                <th>Waiting</th>
+                <th>Turnaround</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+    <section class="card mt-18">
+      <h3>3) Gantt Chart</h3>
+      <div class="gantt-wrap">
+        <div id="gantt" class="gantt"></div>
+      </div>
+      <div id="legend" class="legend"></div>
+    <footer class="muted footer-margin">Lower priority number = higher priority. Idle gaps are shown where CPU is free.</footer>
+    </section>
+
+    <footer class="muted footer-margin">Lower priority number = higher priority. Idle gaps are shown where CPU is free.</footer>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    // ===== Utilities =====
+    const toast = (msg)=>{const t=document.getElementById('toast'); t.textContent=msg; t.style.display='block'; setTimeout(()=>t.style.display='none', 1800)}
+    const byId = (id)=>document.getElementById(id);
+
+    let nextPid = 1;
+    let processes = []; // {pid, at, bt, prio}
+
+    const colorFor = (pid)=>{
+      // deterministic vivid palette via HSL
+      const h = (pid*57)%360; return `hsl(${h} 90% 60%)`;
+    }
+
+    function renderProcTable(){
+      const tbody = byId('proc-table').querySelector('tbody');
+      tbody.innerHTML = '';
+      processes
+        .sort((a,b)=>a.pid-b.pid)
+        .forEach(p=>{
+          const tr=document.createElement('tr');
+          tr.innerHTML = `
+            <td><span class="chip">P${p.pid}</span></td>
+            <td contenteditable data-field="at">${p.at}</td>
+            <td contenteditable data-field="bt">${p.bt}</td>
+            <td contenteditable data-field="prio">${p.prio ?? ''}</td>
+            <td>
+              <button class="btn ghost" data-action="dup">Duplicate</button>
+              <button class="btn danger" data-action="del">Delete</button>
+            </td>`;
+          tr.querySelectorAll('[contenteditable]').forEach(cell=>{
+            cell.addEventListener('blur',()=>{
+              const v = cell.textContent.trim();
+              const field = cell.getAttribute('data-field');
+              let num = v === '' ? '' : Number(v);
+              if(v!=='' && (!Number.isFinite(num) || num<0 || (field!=='at' && num===0 && field!=='prio'))){ toast('Invalid value'); cell.textContent = p[field]??''; return; }
+              if(field!=='prio' && v===''){ toast('Required'); cell.textContent = p[field]; return; }
+              if(field==='bt' && num<1){toast('Burst must be >=1'); cell.textContent=p.bt; return}
+              p[field] = (v==='')? null : num;
+            })
+          })
+          tr.querySelector('[data-action="del"]').onclick=()=>{processes=processes.filter(x=>x.pid!==p.pid); renderProcTable()}
+          tr.querySelector('[data-action="dup"]').onclick=()=>{processes.push({pid:nextPid++, at:p.at, bt:p.bt, prio:p.prio}); renderProcTable();}
+          tbody.appendChild(tr);
+        })
+      byId('stat-proc').textContent = processes.length;
+    }
+
+    // Add process
+    byId('add-proc').onclick=()=>{
+      const at = Number(byId('at').value||0);
+      const bt = Number(byId('bt').value||0);
+      const prioRaw = byId('prio').value.trim();
+      if(!Number.isFinite(at) || at<0){toast('Arrival must be >=0'); return}
+      if(!Number.isFinite(bt) || bt<1){toast('Burst must be >=1'); return}
+      const prio = prioRaw === '' ? null : Number(prioRaw);
+      if(prioRaw!=='' && !Number.isFinite(prio)) {toast('Priority must be a number'); return}
+      processes.push({pid: nextPid++, at, bt, prio});
+      byId('bt').value='';
+      byId('prio').value='';
+      renderProcTable();
+    }
+
+    // Import/Export
+    byId('export-json').onclick=()=>{
+      if(processes.length===0){toast('Nothing to export'); return}
+      const blob = new Blob([JSON.stringify(processes,null,2)], {type:'application/json'});
+      const a = document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='processes.json'; a.click(); URL.revokeObjectURL(a.href);
+    }
+    byId('import-json').onclick=()=>{
+      const inp=document.createElement('input'); inp.type='file'; inp.accept='application/json';
+      inp.onchange=(e)=>{const f=e.target.files[0]; if(!f) return; const r=new FileReader(); r.onload=()=>{try{const arr=JSON.parse(r.result); if(!Array.isArray(arr)) throw 0; processes = arr.map(x=>({pid:x.pid??nextPid++, at:Number(x.at), bt:Number(x.bt), prio:(x.prio===undefined||x.prio===null)?null:Number(x.prio)})); nextPid = (processes.reduce((m,p)=>Math.max(m,p.pid),0)||0)+1; renderProcTable();}catch{toast('Invalid JSON')}}; r.readAsText(f)};
+      inp.click();
+    }
+
+    // Reset & Sample
+    byId('btn-clear').onclick=()=>{ processes=[]; nextPid=1; renderProcTable(); clearResults(); drawGantt([],0); }
+    byId('btn-sample').onclick=()=>{
+      processes=[
+        {pid:1, at:0, bt:5, prio:2},
+        {pid:2, at:1, bt:3, prio:1},
+        {pid:3, at:2, bt:8, prio:3},
+        {pid:4, at:3, bt:6, prio:2},
+      ]; nextPid=5; renderProcTable();
+    }
+
+    // Quantum visibility
+    byId('algo').addEventListener('change', (e)=>{
+      byId('quantum-wrap').style.display = e.target.value==='RR' ? 'flex' : 'none';
+    })
+
+    // ===== Scheduling Engine =====
+    function simulate(algo, procs, quantum=2){
+      // returns { timeline:[{pid,start,end}... including pid=null for idle], finished:[{... with ct, wt, tat, start}] }
+      const list = procs.map(p=>({pid:p.pid, at:p.at|0, bt:p.bt|0, prio: (p.prio===null||p.prio===undefined)?null:(p.prio|0)}));
+      list.sort((a,b)=>a.at-b.at || a.pid-b.pid);
+      const n = list.length; if(n===0) return {timeline:[], finished:[]};
+
+      const remaining = new Map(list.map(p=>[p.pid, p.bt]));
+      const firstStart = new Map();
+      const completion = new Map();
+      const starts = new Map(); // first start per pid
+
+      const pushSeg=(arr, seg)=>{ // merge adjacent same-pid
+        if(arr.length>0){const last=arr[arr.length-1]; if(last.pid===seg.pid && last.end===seg.start){last.end=seg.end; return}}
+        arr.push({...seg});
+      }
+
+      let t = Math.min(...list.map(p=>p.at));
+      const done = new Set();
+      const timeline = [];
+
+      const byPid = new Map(list.map(p=>[p.pid, p]));
+
+      const enqueueRR = [];
+      const arrived = new Set();
+
+      const arriveAt=(time)=> list.filter(p=>p.at<=time && !arrived.has(p.pid)).sort((a,b)=>a.at-b.at || a.pid-b.pid).forEach(p=>{arrived.add(p.pid); enqueueRR.push(p.pid)});
+
+      // Helper pickers
+      const pickSJF = (time)=>{
+        const candidates=list.filter(p=>p.at<=time && !done.has(p.pid) && remaining.get(p.pid)>0);
+        if(candidates.length===0) return null;
+        candidates.sort((a,b)=> remaining.get(a.pid)-remaining.get(b.pid) || a.at-b.at || a.pid-b.pid);
+        return candidates[0].pid;
+      }
+      const pickPRIO = (time)=>{
+        const candidates=list.filter(p=>p.at<=time && !done.has(p.pid) && remaining.get(p.pid)>0);
+        if(candidates.length===0) return null;
+        candidates.sort((a,b)=>{
+          const pa = (a.prio==null?Number.MAX_SAFE_INTEGER:a.prio);
+          const pb = (b.prio==null?Number.MAX_SAFE_INTEGER:b.prio);
+          return pa-pb || a.at-b.at || a.pid-b.pid;
+        });
+        return candidates[0].pid;
+      }
+
+      if(algo==='FCFS' || algo==='SJF' || algo==='PRIO_NP'){
+        // Non-preemptive: when idle, pick next by rule among arrived; else run to finish
+        while(done.size<n){
+          // Advance to next arrival if nothing available
+          const available = list.filter(p=>p.at<=t && !done.has(p.pid));
+          if(available.length===0){
+            const nextArr = Math.min(...list.filter(p=>!done.has(p.pid)).map(p=>p.at));
+            pushSeg(timeline,{pid:null,start:t,end:nextArr}); t=nextArr; continue;
+          }
+          let pick=null;
+          if(algo==='FCFS') pick = available.sort((a,b)=>a.at-b.at||a.pid-b.pid)[0].pid;
+          if(algo==='SJF') pick = available.sort((a,b)=>a.bt-b.bt||a.at-b.at||a.pid-b.pid)[0].pid;
+          if(algo==='PRIO_NP') pick = available.sort((a,b)=>{
+            const pa=(a.prio==null?Number.MAX_SAFE_INTEGER:a.prio);
+            const pb=(b.prio==null?Number.MAX_SAFE_INTEGER:b.prio);
+            return pa-pb||a.at-b.at||a.pid-b.pid;
+          })[0].pid;
+
+          const bt = remaining.get(pick);
+          if(!starts.has(pick)) starts.set(pick, t);
+          pushSeg(timeline,{pid:pick,start:t,end:t+bt});
+          t += bt; remaining.set(pick,0); done.add(pick); completion.set(pick,t);
+        }
+      } else if(algo==='SRTF' || algo==='PRIO_P'){
+        while(done.size<n){
+          const candidates=list.filter(p=>p.at<=t && !done.has(p.pid) && remaining.get(p.pid)>0);
+          if(candidates.length===0){
+            const nextArr = Math.min(...list.filter(p=>!done.has(p.pid)).map(p=>p.at));
+            pushSeg(timeline,{pid:null,start:t,end:nextArr}); t=nextArr; continue;
+          }
+          const pick = (algo==='SRTF')? pickSJF(t) : pickPRIO(t);
+          if(pick==null) {t++; continue}
+          if(!starts.has(pick)) starts.set(pick, t);
+          // run for 1 unit, then re-evaluate
+          pushSeg(timeline,{pid:pick,start:t,end:t+1});
+          remaining.set(pick, remaining.get(pick)-1);
+          t += 1;
+          if(remaining.get(pick)===0){ done.add(pick); completion.set(pick,t); }
+        }
+      } else if(algo==='RR'){
+        if(!(quantum>0)) quantum=2;
+        let time = Math.min(...list.map(p=>p.at));
+        arriveAt(time);
+        while(done.size<n){
+          if(enqueueRR.length===0){
+            const nextArr = Math.min(...list.filter(p=>!done.has(p.pid) && remaining.get(p.pid)>0).map(p=>p.at));
+            pushSeg(timeline,{pid:null,start:time,end:nextArr}); time = nextArr; arriveAt(time);
+            continue;
+          }
+          const pid = enqueueRR.shift();
+          const rem = remaining.get(pid);
+          if(rem<=0){ continue; }
+          if(byPid.get(pid).at>time){ // not arrived yet (can happen), skip and fast-forward
+            pushSeg(timeline,{pid:null,start:time,end:byPid.get(pid).at}); time = byPid.get(pid).at; arriveAt(time);
+          }
+          if(!starts.has(pid)) starts.set(pid,time);
+          const run = Math.min(quantum, remaining.get(pid));
+          pushSeg(timeline,{pid, start:time, end:time+run});
+          // arrivals during the run
+          for(let tt=time+1; tt<=time+run; tt++) arriveAt(tt);
+          remaining.set(pid, remaining.get(pid)-run);
+          time += run;
+          if(remaining.get(pid)>0){ enqueueRR.push(pid); } else { done.add(pid); completion.set(pid,time); }
+        }
+        t = time;
+      }
+
+      // Build finishes
+      const finished = list.map(p=>{
+        const ct = completion.get(p.pid);
+        const tat = ct - p.at;
+        const wt = tat - p.bt;
+        const st = starts.get(p.pid) ?? null;
+        return {pid:p.pid, at:p.at, bt:p.bt, prio:p.prio, ct, wt, tat, start:st}
+      }).sort((a,b)=>a.pid-b.pid);
+
+      return {timeline, finished, makespan:t};
+    }
+
+    function clearResults(){
+      byId('res-table').querySelector('tbody').innerHTML='';
+      byId('stat-avgwt').textContent='0'; byId('stat-avgtat').textContent='0'; byId('stat-make').textContent='0';
+      byId('legend').innerHTML='';
+    }
+
+    function renderResults(result){
+      const {finished, timeline, makespan} = result;
+      const tb = byId('res-table').querySelector('tbody'); tb.innerHTML='';
+      let sumWT=0, sumTAT=0;
+      finished.forEach(r=>{
+        sumWT+=r.wt; sumTAT+=r.tat;
+        const tr=document.createElement('tr');
+        tr.innerHTML = `
+          <td><span class="chip" style="border-color:${colorFor(r.pid)}; color:${colorFor(r.pid)}">P${r.pid}</span></td>
+          <td>${r.at}</td>
+          <td>${r.bt}</td>
+          <td>${r.prio ?? ''}</td>
+          <td>${r.start ?? ''}</td>
+          <td>${r.ct}</td>
+          <td>${r.wt}</td>
+          <td>${r.tat}</td>`;
+        tb.appendChild(tr);
+      })
+      const n = finished.length||1;
+      byId('stat-avgwt').textContent = (sumWT/n).toFixed(2);
+      byId('stat-avgtat').textContent = (sumTAT/n).toFixed(2);
+      byId('stat-make').textContent = makespan;
+
+      // Legend
+      const leg = byId('legend'); leg.innerHTML='';
+      finished.forEach(r=>{
+        const div=document.createElement('div'); div.className='chip'; div.style.borderColor=colorFor(r.pid); div.style.color=colorFor(r.pid); div.textContent = `P${r.pid}: AT ${r.at}, BT ${r.bt}`; leg.appendChild(div);
+      })
+
+      drawGantt(timeline, makespan);
+    }
+
+    function drawGantt(timeline, makespan){
+      const wrap = byId('gantt'); wrap.innerHTML='';
+      const W = wrap.clientWidth || wrap.parentElement.clientWidth; const H = wrap.clientHeight || 220;
+      const total = Math.max(makespan, ...timeline.map(s=>s.end), 1);
+      const scale = (x)=> (x/total) * (W-20) + 10; // left/right padding
+
+      // Draw ticks every integer time
+      for(let t=0;t<=total;t++){
+        const x = scale(t);
+        const tick=document.createElement('div'); tick.className='tick'; tick.style.left=x+'px'; wrap.appendChild(tick);
+        const lab=document.createElement('div'); lab.className='tick-label'; lab.style.left=(x+2)+'px'; lab.textContent=t; wrap.appendChild(lab);
+      }
+
+      // Stack rows to avoid overlap when the same pid appears multiple times consecutively (we keep a single lane)
+      const laneTop = 70; // y position
+
+      timeline.forEach(seg=>{
+        const x1=scale(seg.start), x2=scale(seg.end);
+        const bar=document.createElement('div'); bar.className='bar'; bar.style.left=x1+'px'; bar.style.width=(x2-x1)+'px';
+        if(seg.pid==null){ bar.style.background='repeating-linear-gradient( 45deg, rgba(160,190,255,.12), rgba(160,190,255,.12) 6px, rgba(160,190,255,.06) 6px, rgba(160,190,255,.06) 12px )'; bar.style.color='#9fbaff'; bar.style.borderColor='rgba(160,190,255,.25)'; bar.style.top = laneTop+'px'; bar.innerHTML='<small>Idle</small>'; }
+        else { bar.style.top = laneTop+'px'; bar.style.background = `linear-gradient(180deg, ${colorFor(seg.pid)}, hsl(${(seg.pid*57)%360} 90% 48%))`; bar.style.color='#001126'; bar.innerHTML=`P${seg.pid}`; }
+        bar.title = (seg.pid==null? 'Idle' : 'P'+seg.pid) + `: ${seg.start} → ${seg.end}`;
+        wrap.appendChild(bar);
+      })
+    }
+
+    // Run
+    byId('btn-run').onclick=()=>{
+      if(processes.length===0){ toast('Add at least one process'); return }
+      // Validate
+      for(const p of processes){
+        if(!(p.bt>=1) || !(p.at>=0) || !Number.isFinite(p.bt) || !Number.isFinite(p.at)) { toast('Invalid process values'); return }
+      }
+      const algo = byId('algo').value;
+      const q = Number(byId('quantum').value||2);
+      if(algo==='RR' && !(q>0)){ toast('Quantum must be > 0'); return }
+
+      const result = simulate(algo, processes, q);
+      renderResults(result);
+    }
+
+    // Initial
+    renderProcTable();
+  </script>
+</body>
+</html>
